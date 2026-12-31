@@ -58,13 +58,12 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Decode optional google-services.json
-        if: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 != '' }}
         shell: bash
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
           APP_MODULE: ${{ inputs.app-module }}
         run: |
-          if [ ! -f "${APP_MODULE}/google-services.json" ]; then
+          if [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ] && [ ! -f "${APP_MODULE}/google-services.json" ]; then
             printf '%s' "${GOOGLE_SERVICES_JSON_BASE64}" | base64 --decode > "${APP_MODULE}/google-services.json"
             chmod 600 "${APP_MODULE}/google-services.json"
           fi
