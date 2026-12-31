@@ -1,0 +1,12 @@
+{
+  "name": "android-app-remote-env",
+  "description": "Lightweight remote environment for docs, release notes, CI triage, and JVM unit tests (no Android emulator).",
+  "setup": [
+    "java -version",
+    "chmod +x ./gradlew || true"
+  ],
+  "notes": [
+    "Do not launch Android emulators in Remote Agent VMs; run scripts/capture-screenshots.ps1 and scripts/generate-store-assets.ps1 locally on PC.",
+    "Commit final synced Play graphics under app/src/main/play/listings/*/graphics/ so GitHub Actions publishes them automatically."
+  ]
+}

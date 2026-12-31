@@ -1,0 +1,40 @@
+name: Release to Google Play
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      track:
+        description: "Target Play track"
+        type: choice
+        options:
+          - internal
+          - alpha
+          - beta
+        default: internal
+      publish_listing:
+        description: "Also publish Play Store listing metadata and committed graphics"
+        type: boolean
+        default: true
+
+concurrency:
+  group: release-play
+  cancel-in-progress: false
+
+jobs:
+  release:
+    uses: balazs-volcsei/android-agent-toolkit/.github/workflows/reusable-play-release.yml@v1
+    with:
+      track: ${{ inputs.track || 'internal' }}
+      publish-listing: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_listing || github.event_name != 'workflow_dispatch' }}
+      java-version: "21"
+      run-unit-tests: true
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+      # GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}

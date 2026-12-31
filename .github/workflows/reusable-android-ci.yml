@@ -1,0 +1,135 @@
+name: Reusable Android CI
+
+on:
+  workflow_call:
+    inputs:
+      java-version:
+        description: "JDK version for Gradle builds"
+        type: string
+        default: "21"
+      app-module:
+        description: "Android application module name"
+        type: string
+        default: "app"
+      run-unit-tests:
+        description: "Run debug unit tests"
+        type: boolean
+        default: true
+      run-lint:
+        description: "Run Android Lint on debug variant"
+        type: boolean
+        default: true
+      run-static-checks:
+        description: "Run detekt / ktlintCheck if those Gradle tasks exist"
+        type: boolean
+        default: true
+      build-debug-apk:
+        description: "Build debug APK to verify full compilation and packaging"
+        type: boolean
+        default: true
+      upload-debug-apk:
+        description: "Upload debug APK artifact (7-day retention)"
+        type: boolean
+        default: false
+      artifact-retention-days:
+        description: "Retention period in days for CI artifacts (keep low for GitHub Free)"
+        type: number
+        default: 7
+      gradle-extra-args:
+        description: "Optional extra Gradle flags"
+        type: string
+        default: "--parallel --build-cache -Dorg.gradle.workers.max=2"
+    secrets:
+      GOOGLE_SERVICES_JSON_BASE64:
+        description: "Optional base64-encoded app/google-services.json when not tracked in Git"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  android-ci:
+    name: Build, Lint & Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Decode optional google-services.json
+        if: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 != '' }}
+        shell: bash
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          APP_MODULE: ${{ inputs.app-module }}
+        run: |
+          if [ ! -f "${APP_MODULE}/google-services.json" ]; then
+            printf '%s' "${GOOGLE_SERVICES_JSON_BASE64}" | base64 --decode > "${APP_MODULE}/google-services.json"
+            chmod 600 "${APP_MODULE}/google-services.json"
+          fi
+
+      - name: Set up JDK ${{ inputs.java-version }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java-version }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+
+      - name: Ensure gradlew is executable
+        run: chmod +x ./gradlew
+
+      - name: Run optional static checks (detekt / ktlint)
+        if: ${{ inputs.run-static-checks }}
+        shell: bash
+        run: |
+          TASKS=$(./gradlew tasks --all --quiet || true)
+          CHECK_TASKS=""
+          if echo "$TASKS" | grep -qE '(^|:)detekt($| )'; then
+            CHECK_TASKS="${CHECK_TASKS} detekt"
+          fi
+          if echo "$TASKS" | grep -qE '(^|:)ktlintCheck($| )'; then
+            CHECK_TASKS="${CHECK_TASKS} ktlintCheck"
+          fi
+          if [ -n "${CHECK_TASKS}" ]; then
+            ./gradlew ${CHECK_TASKS} ${{ inputs.gradle-extra-args }} --stacktrace
+          else
+            echo "No detekt or ktlintCheck tasks configured; skipping."
+          fi
+
+      - name: Run unit tests
+        if: ${{ inputs.run-unit-tests }}
+        run: ./gradlew :${{ inputs.app-module }}:testDebugUnitTest ${{ inputs.gradle-extra-args }} --stacktrace
+
+      - name: Run Android Lint
+        if: ${{ inputs.run-lint }}
+        run: ./gradlew :${{ inputs.app-module }}:lintDebug ${{ inputs.gradle-extra-args }} --stacktrace
+
+      - name: Assemble Debug APK
+        if: ${{ inputs.build-debug-apk }}
+        run: ./gradlew :${{ inputs.app-module }}:assembleDebug ${{ inputs.gradle-extra-args }} --stacktrace
+
+      - name: Upload test & lint reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-ci-reports
+          path: |
+            ${{ inputs.app-module }}/build/reports/tests/
+            ${{ inputs.app-module }}/build/reports/lint-results-*.html
+            ${{ inputs.app-module }}/build/reports/lint-results-*.xml
+          retention-days: ${{ inputs.artifact-retention-days }}
+          if-no-files-found: ignore
+
+      - name: Upload Debug APK artifact
+        if: ${{ inputs.build-debug-apk && inputs.upload-debug-apk }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-apk
+          path: ${{ inputs.app-module }}/build/outputs/apk/debug/*.apk
+          retention-days: ${{ inputs.artifact-retention-days }}
+          if-no-files-found: warn

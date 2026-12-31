@@ -1,0 +1,26 @@
+{
+  "name": "android-agent-toolkit",
+  "displayName": "Android Agent Toolkit",
+  "version": "1.0.0",
+  "description": "Solo native Android engineering rules, Pure Material 3 Expressive + Dynamic Color design system, and Play Store release/CI skills.",
+  "author": {
+    "name": "Balázs Völcsei",
+    "url": "https://balazs-volcsei.github.io/"
+  },
+  "homepage": "https://github.com/balazs-volcsei/android-agent-toolkit",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/balazs-volcsei/android-agent-toolkit.git"
+  },
+  "license": "MIT",
+  "keywords": [
+    "android",
+    "kotlin",
+    "jetpack-compose",
+    "material3-expressive",
+    "clean-architecture",
+    "mvi",
+    "google-play",
+    "antigravity"
+  ]
+}

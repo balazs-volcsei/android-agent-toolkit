@@ -1,0 +1,18 @@
+# AI assistant transient artifacts (keep .agents/ committed for shared skills & environment.json)
+.artifacts/
+*.artifact.md
+walkthrough.artifact.md
+implementation_plan.artifact.md
+task.artifact.md
+
+# Local signing & Google Play service account keys (NEVER commit)
+local.properties
+*.jks
+*.keystore
+*play-service-account*.json
+*service-account*.json
+
+# Raw emulator captures & intermediate Play Store renders (reproducible locally)
+# NOTE: Do NOT ignore app/src/main/play/listings/*/graphics/ so CI publishes screenshots & feature graphics automatically.
+store-assets/raw/
+store-assets/playstore/

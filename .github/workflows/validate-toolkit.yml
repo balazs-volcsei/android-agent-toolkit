@@ -1,0 +1,39 @@
+name: Validate Toolkit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Mirror, JSON, Rules & YAML
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate plugin mirror parity, JSON files, and rule byte limits
+        run: node scripts/sync-plugin-mirror.mjs --check
+
+      - name: Validate workflow YAML syntax
+        run: |
+          ruby -ryaml -e '
+            files = (Dir.glob(".github/workflows/*.yml") + Dir.glob("templates/workflows/*.yml")).sort
+            abort("Expected workflow YAML files") if files.empty?
+            files.each do |f|
+              YAML.safe_load(File.read(f), aliases: true)
+              puts "YAML OK: #{f}"
+            end
+          '

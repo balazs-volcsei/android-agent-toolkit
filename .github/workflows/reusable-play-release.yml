@@ -1,0 +1,174 @@
+name: Reusable Google Play Release
+
+on:
+  workflow_call:
+    inputs:
+      track:
+        description: "Google Play track (internal recommended; promote manually in Play Console)"
+        type: string
+        default: "internal"
+      publish-listing:
+        description: "Also run publishReleaseListing (publishes committed metadata, screenshots, and feature graphics)"
+        type: boolean
+        default: true
+      run-unit-tests:
+        description: "Run debug unit tests before building and publishing the release bundle"
+        type: boolean
+        default: true
+      java-version:
+        description: "JDK version for Gradle builds"
+        type: string
+        default: "21"
+      app-module:
+        description: "Android application module name"
+        type: string
+        default: "app"
+      artifact-retention-days:
+        description: "Retention period in days for AAB + R8 mapping backup artifacts"
+        type: number
+        default: 7
+      gradle-extra-args:
+        description: "Optional extra Gradle flags"
+        type: string
+        default: "--parallel --build-cache -Dorg.gradle.workers.max=2"
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        description: "Base64-encoded upload keystore (.jks / .keystore)"
+        required: true
+      ANDROID_KEYSTORE_PASSWORD:
+        description: "Keystore password"
+        required: true
+      ANDROID_KEY_ALIAS:
+        description: "Signing key alias"
+        required: true
+      ANDROID_KEY_PASSWORD:
+        description: "Signing key password"
+        required: true
+      PLAY_SERVICE_ACCOUNT_JSON:
+        description: "Google Play Console Service Account JSON (raw JSON or base64-encoded)"
+        required: true
+      GOOGLE_SERVICES_JSON_BASE64:
+        description: "Optional base64-encoded app/google-services.json when not tracked in Git"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish-play:
+    name: Build & Publish to Play (${{ inputs.track }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Guard against pull_request triggers and production auto-push
+        shell: bash
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" || "${GITHUB_EVENT_NAME}" == "pull_request_target" ]]; then
+            echo "::error::reusable-play-release.yml must NEVER run on pull requests."
+            exit 1
+          fi
+          case "${{ inputs.track }}" in
+            internal|alpha|beta) ;;
+            *)
+              echo "::error::Track '${{ inputs.track }}' is blocked in automated releases. Publish to internal/alpha/beta and promote in Play Console."
+              exit 1
+              ;;
+          esac
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Materialize ephemeral signing & Play credentials
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          APP_MODULE: ${{ inputs.app-module }}
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="${RUNNER_TEMP}/release-upload.jks"
+          PLAY_SA_PATH="${RUNNER_TEMP}/play-service-account.json"
+
+          printf '%s' "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE_PATH}"
+          chmod 600 "${KEYSTORE_PATH}"
+
+          # Support either raw JSON or base64-encoded JSON in PLAY_SERVICE_ACCOUNT_JSON
+          TRIMMED="${PLAY_SERVICE_ACCOUNT_JSON#"${PLAY_SERVICE_ACCOUNT_JSON%%[![:space:]]*}"}"
+          if [[ "${TRIMMED}" == "{"* ]]; then
+            printf '%s' "${PLAY_SERVICE_ACCOUNT_JSON}" > "${PLAY_SA_PATH}"
+          else
+            printf '%s' "${PLAY_SERVICE_ACCOUNT_JSON}" | base64 --decode > "${PLAY_SA_PATH}"
+          fi
+          chmod 600 "${PLAY_SA_PATH}"
+
+          if [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ] && [ ! -f "${APP_MODULE}/google-services.json" ]; then
+            printf '%s' "${GOOGLE_SERVICES_JSON_BASE64}" | base64 --decode > "${APP_MODULE}/google-services.json"
+            chmod 600 "${APP_MODULE}/google-services.json"
+          fi
+
+      - name: Set up JDK ${{ inputs.java-version }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java-version }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure gradlew is executable
+        run: chmod +x ./gradlew
+
+      - name: Run unit tests pre-flight
+        if: ${{ inputs.run-unit-tests }}
+        run: ./gradlew :${{ inputs.app-module }}:testDebugUnitTest ${{ inputs.gradle-extra-args }} --stacktrace
+
+      - name: Publish Release Bundle to Google Play (${{ inputs.track }})
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ./gradlew :${{ inputs.app-module }}:publishReleaseBundle \
+            --track="${{ inputs.track }}" \
+            -PRELEASE_STORE_FILE="${RUNNER_TEMP}/release-upload.jks" \
+            -PRELEASE_STORE_PASSWORD="${RELEASE_STORE_PASSWORD}" \
+            -PRELEASE_KEY_ALIAS="${RELEASE_KEY_ALIAS}" \
+            -PRELEASE_KEY_PASSWORD="${RELEASE_KEY_PASSWORD}" \
+            -PPLAY_SERVICE_ACCOUNT_JSON="${RUNNER_TEMP}/play-service-account.json" \
+            ${{ inputs.gradle-extra-args }} \
+            --stacktrace
+
+      - name: Publish Play Store Listing & Graphics
+        if: ${{ inputs.publish-listing }}
+        shell: bash
+        run: |
+          if [ ! -d "${{ inputs.app-module }}/src/main/play/listings" ]; then
+            echo "No ${{ inputs.app-module }}/src/main/play/listings directory found; skipping publishReleaseListing."
+            exit 0
+          fi
+          if ! find "${{ inputs.app-module }}/src/main/play/listings" -path '*/graphics/phone-screenshots/*.png' -print -quit 2>/dev/null | grep -q .; then
+            echo "::warning::No phone-screenshots found under ${{ inputs.app-module }}/src/main/play/listings/*/graphics/. Make sure graphics are committed and not gitignored."
+          fi
+          ./gradlew :${{ inputs.app-module }}:publishReleaseListing \
+            -PPLAY_SERVICE_ACCOUNT_JSON="${RUNNER_TEMP}/play-service-account.json" \
+            ${{ inputs.gradle-extra-args }} \
+            --stacktrace
+
+      - name: Upload AAB & R8 mapping backup
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-bundle-and-mapping-${{ inputs.track }}
+          path: |
+            ${{ inputs.app-module }}/build/outputs/bundle/release/*.aab
+            ${{ inputs.app-module }}/build/outputs/mapping/release/mapping.txt
+          retention-days: ${{ inputs.artifact-retention-days }}
+          if-no-files-found: warn
+
+      - name: Clean up ephemeral credentials
+        if: always()
+        shell: bash
+        run: |
+          rm -f "${RUNNER_TEMP}/release-upload.jks" "${RUNNER_TEMP}/play-service-account.json"
