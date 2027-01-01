@@ -2,10 +2,10 @@
 name: android-play-assets
 description: >-
   Orchestrates the local PC Android emulator screenshot capture and Play Store
-  asset generation pipeline across all configured EU + US languages, syncs
+  asset generation pipeline across en-GB and all configured EU languages, syncs
   final graphics into app/src/main/play/ for Git tracking and automated CI
   publishing, and validates listing limits. Use when the user asks to recapture
-  screenshots, regenerate Play Store graphics, or audit localized store
+  screenshots, regenerate Play Store graphics, or audit localised store
   listings.
 ---
 
@@ -13,19 +13,20 @@ description: >-
 
 > **Environment Guard:** This skill requires a **local PC** with the Android SDK/Emulator (`adb`, `emulator`), PowerShell (Windows) or shell, Node.js ≥ 22, and Chrome/Edge for headless CDP rendering. **Never run Android emulators in GitHub Actions or Remote Agent Linux VMs.** If running remotely, limit work to copy/metadata edits (`scripts/store-assets/copy.json`, `app/src/main/play/listings/`) and remind the user to run the capture/render scripts locally.
 
-## 1. Pre-Flight & Locale Parity Audit
+## 1. Pre-Flight & Locale Parity Audit (`en-GB` Default + EU)
 
 Inspect the repository before launching the emulator:
-1. Read `app/src/main/res/xml/locales_config.xml` to list supported app languages.
-2. Read `scripts/store-assets/rules.json` and `scripts/store-assets/copy.json`:
-   - Confirm `rules.languages` matches `locales_config.xml`.
-   - Confirm every language has an entry in `rules.playLocaleMap` and full slide + feature graphic copy in `copy.json`.
+1. Check `git status` and `git branch` (prefer a dedicated branch like `chore/update-play-assets` when refreshing listings).
+2. Read `app/src/main/res/xml/locales_config.xml` to list supported app languages.
+3. Read `scripts/store-assets/rules.json` and `scripts/store-assets/copy.json`:
+   - Confirm `rules.playDefaultLocale` and `app/src/main/play/default-language.txt` are `en-GB` (unless an app explicitly specifies otherwise).
+   - Confirm `rules.languages` matches `locales_config.xml` and every language has an entry in `rules.playLocaleMap` plus full slide & feature graphic copy in `copy.json`.
    - Confirm `store-assets/shared/ic_launcher-playstore.png` (512×512 PNG) exists.
-3. Verify prerequisites locally:
+4. Verify prerequisites locally:
    - `node --version` (must be ≥ 22 for built-in WebSocket CDP client)
    - `adb version` and `emulator -list-avds`
 
-## 2. Capture Localized Raw Screenshots (Local Emulator)
+## 2. Capture Localised Raw Screenshots (Local Emulator)
 
 Run the capture script from the repository root (pass `-Languages` to test a subset first if iterating):
 
@@ -65,7 +66,7 @@ Check every locale under `app/src/main/play/listings/<playLocale>/` against Goog
 - `short-description.txt`: **≤ 80 characters** (trimmed)
 - `full-description.txt`: **≤ 4,000 characters**
 - `app/src/main/play/release-notes/<playLocale>/*.txt`: **≤ 500 characters**
-- `app/src/main/play/default-language.txt` matches one of the listing locale directories.
+- `app/src/main/play/default-language.txt` matches `en-GB` (and exists as a listing locale directory).
 
 ## 5. Commit Synced Play Graphics for CI Automation
 
