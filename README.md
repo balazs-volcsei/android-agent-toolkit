@@ -17,7 +17,7 @@ Reusable AI agent rules (`AGENTS.md`, `DESIGN.md`), Antigravity skills (`.agents
 | [`.agents/skills/android-ci-triage`](./.agents/skills/android-ci-triage/SKILL.md) | Diagnoses and fixes failing GitHub Actions CI or Play release runs using `gh`. |
 | [`.github/workflows/reusable-android-ci.yml`](./.github/workflows/reusable-android-ci.yml) | Push/PR CI: Gradle cache, optional static checks, unit tests, Android Lint, `assembleDebug`, 7-day artifact retention. |
 | [`.github/workflows/reusable-play-release.yml`](./.github/workflows/reusable-play-release.yml) | Tag (`v*.*.*`) / manual Play Console Internal release via Gradle Play Publisher (`publishReleaseBundle` + `publishReleaseListing`) with ephemeral secret handling. |
-| [`templates/`](./templates/) | Copy-paste caller workflows, per-app `AGENTS.md`, `.agents/environment.json`, `.gitignore` snippet, and local `plugins.json` / `skills.json` setup. |
+| [`templates/`](./templates/) | Copy-paste caller workflows, per-app `AGENTS.md`, `.agents/environment.json`, `.gitignore` snippet, Android Studio commit prompt backup, and local `plugins.json` / `skills.json` setup. |
 
 ## Quick Adoption
 

@@ -128,7 +128,7 @@ internal fun buildMemberRemovalUpdates(
 ## 7. Git, Branching, Versioning & GitHub Hygiene
 
 - **Branching:** Always check `git status` and `git branch` first. Proactively recommend and create descriptive branches (`feat/*`, `fix/*`, `refactor/*`, `docs/*`, `chore/*`) rather than committing feature or refactor work directly onto `main`/`master`. Keep `main` releasable and delete merged branches.
-- **Commits:** Use Conventional Commits (`feat(scope): ...`, `fix(scope): ...`, `refactor(scope): ...`, `docs(scope): ...`, `chore(release): ...`) with clean, atomic changes.
+- **Commits:** Use concise, single-line Conventional Commits `<type>(<optional scope>): <description>` (`feat`, `fix`, `chore`, `refactor`, `docs`, `style`, `test`, `perf`, `ci`) in imperative present tense (`add feature`), under **72 characters**, focusing on primary intent. Never include names, emails, or PII, and never invent bug/issue IDs unless explicitly present in the diff or task.
 - **Versioning:** Proactively track SemVer (`MAJOR.MINOR.PATCH`) and monotonic `versionCode` bumps. **Always ask for explicit user confirmation before pushing `v*.*.*` tags** (they trigger Play releases) or deleting remote branches.
 - **GitHub Maintenance:** Write concise PR summaries with verification commands/results, keep README badges and public companion sites (`<app>-android`, portfolio) aligned with shipped versions, and keep CI workflows green.
 
