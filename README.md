@@ -50,10 +50,10 @@ Attach `balazs-volcsei/android-agent-toolkit` as a GitHub repository resource in
 
 ## Maintaining the Plugin Mirror
 
-Edit skills under `.agents/skills/` as the source of truth, then run:
+Edit `AGENTS.md`, `DESIGN.md`, and skills under `.agents/skills/` as the source of truth, then run:
 
 ```bash
 node scripts/sync-plugin-mirror.mjs
 ```
 
-CI (`.github/workflows/validate-toolkit.yml`) verifies JSON/YAML syntax, rule byte limits, and exact parity between `.agents/skills/` and `skills/` on every push and PR.
+CI (`.github/workflows/validate-toolkit.yml`) verifies JSON/YAML syntax, rule byte limits (`<= 24,000 B`), and exact parity for both `rules/AGENTS.md` and `skills/` on every push and PR.
