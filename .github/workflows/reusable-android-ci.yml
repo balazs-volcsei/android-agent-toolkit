@@ -12,21 +12,29 @@ on:
         type: string
         default: "app"
       run-unit-tests:
-        description: "Run debug unit tests"
+        description: "Run debug unit tests across all modules (Android + pure-JVM)"
         type: boolean
         default: true
       run-lint:
-        description: "Run Android Lint on debug variant"
+        description: "Run Android Lint on debug variant across all modules"
         type: boolean
         default: true
       run-static-checks:
-        description: "Run detekt / ktlintCheck if those Gradle tasks exist"
+        description: "Run detekt / spotlessCheck / ktlintCheck if those Gradle tasks exist"
+        type: boolean
+        default: true
+      run-screenshot-tests:
+        description: "Run JVM screenshot tests (validateDebugScreenshotTest / verifyRoborazziDebug) if configured"
         type: boolean
         default: true
       build-debug-apk:
         description: "Build debug APK to verify full compilation and packaging"
         type: boolean
         default: true
+      verify-release-r8:
+        description: "Run release R8 minification check (minifyReleaseWithR8 — no signing keystore required)"
+        type: boolean
+        default: false
       upload-debug-apk:
         description: "Upload debug APK artifact (7-day retention)"
         type: boolean
@@ -49,9 +57,9 @@ permissions:
 
 jobs:
   android-ci:
-    name: Build, Lint & Unit Tests
+    name: Build, Static Checks, Lint & Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -82,45 +90,91 @@ jobs:
       - name: Ensure gradlew is executable
         run: chmod +x ./gradlew
 
-      - name: Run optional static checks (detekt / ktlint)
-        if: ${{ inputs.run-static-checks }}
+      - name: Discover configured Gradle tasks
+        id: discover
         shell: bash
         run: |
           TASKS=$(./gradlew tasks --all --quiet || true)
+          printf '%s\n' "$TASKS" > "${RUNNER_TEMP}/gradle-tasks.txt"
+
+      - name: Run static checks (detekt / spotless / ktlint)
+        if: ${{ inputs.run-static-checks }}
+        shell: bash
+        run: |
+          TASKS_FILE="${RUNNER_TEMP}/gradle-tasks.txt"
           CHECK_TASKS=""
-          if echo "$TASKS" | grep -qE '(^|:)detekt($| )'; then
+          if grep -qE '(^|:)detekt($| )' "$TASKS_FILE"; then
             CHECK_TASKS="${CHECK_TASKS} detekt"
           fi
-          if echo "$TASKS" | grep -qE '(^|:)ktlintCheck($| )'; then
+          if grep -qE '(^|:)spotlessCheck($| )' "$TASKS_FILE"; then
+            CHECK_TASKS="${CHECK_TASKS} spotlessCheck"
+          fi
+          if grep -qE '(^|:)ktlintCheck($| )' "$TASKS_FILE"; then
             CHECK_TASKS="${CHECK_TASKS} ktlintCheck"
           fi
           if [ -n "${CHECK_TASKS}" ]; then
             ./gradlew ${CHECK_TASKS} ${{ inputs.gradle-extra-args }} --stacktrace
           else
-            echo "No detekt or ktlintCheck tasks configured; skipping."
+            echo "No detekt, spotlessCheck, or ktlintCheck tasks configured; skipping."
           fi
 
-      - name: Run unit tests
+      - name: Run unit tests across all modules
         if: ${{ inputs.run-unit-tests }}
-        run: ./gradlew :${{ inputs.app-module }}:testDebugUnitTest ${{ inputs.gradle-extra-args }} --stacktrace
+        shell: bash
+        run: |
+          TASKS_FILE="${RUNNER_TEMP}/gradle-tasks.txt"
+          TEST_TASKS="testDebugUnitTest"
+          # Also run :test for pure-JVM Kotlin modules (e.g. :core:model) that do not define testDebugUnitTest
+          while IFS= read -r task; do
+            mod="${task%:test}"
+            if ! grep -qE "^${mod}:testDebugUnitTest($| )" "$TASKS_FILE"; then
+              TEST_TASKS="${TEST_TASKS} ${task}"
+            fi
+          done < <(grep -oE '^:[a-zA-Z0-9:_-]+:test($| )' "$TASKS_FILE" | awk '{print $1}' | sort -u)
+          ./gradlew ${TEST_TASKS} ${{ inputs.gradle-extra-args }} --stacktrace
+
+      - name: Run JVM screenshot tests (Compose Preview / Roborazzi)
+        if: ${{ inputs.run-screenshot-tests }}
+        shell: bash
+        run: |
+          TASKS_FILE="${RUNNER_TEMP}/gradle-tasks.txt"
+          SCREENSHOT_TASKS=""
+          if grep -qE '(^|:)validateDebugScreenshotTest($| )' "$TASKS_FILE"; then
+            SCREENSHOT_TASKS="${SCREENSHOT_TASKS} validateDebugScreenshotTest"
+          fi
+          if grep -qE '(^|:)verifyRoborazziDebug($| )' "$TASKS_FILE"; then
+            SCREENSHOT_TASKS="${SCREENSHOT_TASKS} verifyRoborazziDebug"
+          fi
+          if [ -n "${SCREENSHOT_TASKS}" ]; then
+            ./gradlew ${SCREENSHOT_TASKS} ${{ inputs.gradle-extra-args }} --stacktrace
+          else
+            echo "No validateDebugScreenshotTest or verifyRoborazziDebug tasks configured; skipping."
+          fi
 
       - name: Run Android Lint
         if: ${{ inputs.run-lint }}
-        run: ./gradlew :${{ inputs.app-module }}:lintDebug ${{ inputs.gradle-extra-args }} --stacktrace
+        run: ./gradlew lintDebug ${{ inputs.gradle-extra-args }} --stacktrace
 
       - name: Assemble Debug APK
         if: ${{ inputs.build-debug-apk }}
         run: ./gradlew :${{ inputs.app-module }}:assembleDebug ${{ inputs.gradle-extra-args }} --stacktrace
 
-      - name: Upload test & lint reports on failure
+      - name: Verify Release R8 minification (no signing required)
+        if: ${{ inputs.verify-release-r8 }}
+        run: ./gradlew :${{ inputs.app-module }}:minifyReleaseWithR8 ${{ inputs.gradle-extra-args }} --stacktrace
+
+      - name: Upload test, lint, detekt & screenshot reports on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: android-ci-reports
           path: |
-            ${{ inputs.app-module }}/build/reports/tests/
-            ${{ inputs.app-module }}/build/reports/lint-results-*.html
-            ${{ inputs.app-module }}/build/reports/lint-results-*.xml
+            **/build/reports/tests/
+            **/build/reports/lint-results-*.html
+            **/build/reports/lint-results-*.xml
+            **/build/reports/detekt/
+            **/build/outputs/screenshotTest-results/
+            **/build/outputs/roborazzi/
           retention-days: ${{ inputs.artifact-retention-days }}
           if-no-files-found: ignore
 

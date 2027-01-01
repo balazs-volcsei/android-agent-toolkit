@@ -8,18 +8,18 @@ This design system enforces **Pure Material 3 Expressive + Dynamic Color**, reus
 
 ---
 
-## 1. Reusable Component Library & App-Prefix Naming (`ui/component/`)
+## 1. Reusable Component Library & App-Prefix Naming (`:core:designsystem` / `ui/component/`)
 
-Every app maintains its own design-system primitives under `ui/component/` and theme tokens under `ui/theme/`.
+Every app maintains its own design-system primitives under `:core:designsystem` (or `ui/component/` in single-module apps) and theme tokens under `ui/theme/`.
 
-- **Reuse Existing Composables First:** Always inspect `ui/component/` before writing any screen, sheet, or dialog. **Prefer existing app-prefixed composables** (e.g., `SLPrimaryButton`, `SLTextButton`, `SLTextField`, `SLDialog`, `SLIconButton`, `SLFloatingButton`) over raw Material 3 composables (`Button`, `OutlinedTextField`, `AlertDialog`, etc.).
-- **Extend or Promote — Never Duplicate:** If an existing `<Prefix>*` component lacks a variant or slot, extend it cleanly with backwards-compatible defaults. Once a custom UI pattern repeats across 2+ screens, extract it into `ui/component/`.
+- **Reuse Existing Composables First:** Always inspect `:core:designsystem` / `ui/component/` before writing any screen, sheet, or dialog. **Prefer existing app-prefixed composables** (e.g., `SLPrimaryButton`, `SLTextButton`, `SLTextField`, `SLDialog`, `SLIconButton`, `SLFloatingButton`) over raw Material 3 composables (`Button`, `OutlinedTextField`, `AlertDialog`, etc.).
+- **Extend or Promote — Never Duplicate:** If an existing `<Prefix>*` component lacks a variant or slot, extend it cleanly with backwards-compatible defaults. Once a custom UI pattern repeats across 2+ screens, extract it into `:core:designsystem` / `ui/component/`.
 - **App-Specific Prefix Policy (Prefer Over Generic `App*`):**
   - Declare the canonical prefix once in the app's root `AGENTS.md` (e.g., `UI Component Prefix: SL (Shared List)`).
   - Use **2–3 uppercase initials** from the app name (`SL` for *Shared List*, `FC` for *Flashcard*) **only when unambiguous**. Never pick initials that collide with common tech/Android acronyms (`AI`, `UI`, `DB`, `IO`, `ID`, `OS`, `VM`, `AD`, `PR`, `TV`, `PM`); when initials collide, use a short PascalCase word from the app name instead (e.g., `Deck*`, `Note*`).
-  - Apply the prefix **only** to `ui/component/` primitives and `ui/theme/` tokens (`SLShapes`, `SLIcons`, `SLPrimaryButton`). Keep feature screens, ViewModels, repositories, and domain models unprefixed (`SettingsScreen`, `HomeContent`, `ChecklistRepository`).
-- **Wrapper Hygiene & File Size:**
-  - Every public `<Prefix>*` composable accepts `modifier: Modifier = Modifier` as its first optional parameter, applies `modifier` **once** to its root layout only (never to both a wrapper and a child), stays stateless, includes KDoc, and ships with `@Preview`s.
+  - Apply the prefix **only** to design-system primitives and theme tokens (`SLShapes`, `SLIcons`, `SLPrimaryButton`). Keep feature screens, ViewModels, repositories, and domain models unprefixed (`SettingsScreen`, `HomeContent`, `ChecklistRepository`).
+- **Wrapper Hygiene, Compose Rules & File Size:**
+  - Every public `<Prefix>*` composable accepts `modifier: Modifier = Modifier` as its first optional parameter, applies `modifier` **once** to its root layout only (never to both a wrapper and a child), stays stateless, avoids mutable collection parameters (prefer `ImmutableList` or stability config), includes KDoc, and ships with `@Preview`s. Enforce mechanically with **Detekt + Compose Rules (`io.nlopez.compose.rules:detekt`)**.
   - Keep UI files **under 400 lines** — split large screens into `<Feature>Screen.kt`, `<Feature>Content.kt`, `<Feature>Sections.kt`, `<Feature>Dialogs.kt`, or `<Feature>Sheets.kt`.
 
 ---
@@ -52,7 +52,7 @@ Every app maintains its own design-system primitives under `ui/component/` and t
 
 - **Typography:** Rely on Material 3 Expressive type scale (`display*`, `headline*`, `title*`, `body*`, `label*`) with emphasised weights for clear hierarchy.
 - **Spacing Grid:** Use an `8.dp` base grid (`4.dp`, `8.dp`, `12.dp`, `16.dp`, `24.dp`, `32.dp`). Standard horizontal screen padding: `16.dp` on compact screens, `24.dp` on medium/expanded screens.
-- **Adaptive Breakpoints:** Drive layouts from window size classes (`COMPACT < 600.dp`, `MEDIUM 600–839.dp`, `EXPANDED >= 840.dp`). Constrain readable content width on tablets/foldables (`widthIn(max = 600.dp)` or two-pane list-detail).
+- **Adaptive Breakpoints:** Drive layouts from window size classes (`COMPACT < 600.dp`, `MEDIUM 600–839.dp`, `EXPANDED >= 840.dp`). Constrain readable content width on tablets/foldables (`widthIn(max = 600.dp)` or two-pane list-detail via Navigation 3 `SceneStrategy`).
 
 ---
 
@@ -71,12 +71,12 @@ German, Hungarian, Polish, Dutch, French, Spanish, and Italian strings routinely
 
 ---
 
-## 6. Accessibility, Insets & `@Preview` Matrix
+## 6. Accessibility, Insets & `@Preview` / Screenshot Matrix
 
 - **Minimum Touch Targets:** Every interactive control must be at least **`48.dp × 48.dp`** (`minimumInteractiveComponentSize()` or `sizeIn(minWidth = 48.dp, minHeight = 48.dp)`).
 - **Semantics & Contrast:** Localise all meaningful `contentDescription`s (`null` for decorative icons), merge compound list rows with `Modifier.semantics(mergeDescendants = true)`, declare `Role.*` on custom toggles, and rely on paired M3 colour tokens (≥ 4.5:1 text contrast; never colour alone).
 - **Edge-to-Edge `WindowInsets`:** Honour `Scaffold` `innerPadding` and apply `imePadding()` / `navigationBarsPadding()` on forms, bottom sheets, and bottom bars so nothing clips behind system gesture bars.
-- **Required `@Preview` Matrix** on every new or significantly modified `<Feature>Content` and `<Prefix>*` component:
+- **Required `@Preview` Matrix** on every new or significantly modified `<Feature>Content` and `<Prefix>*` component (and guard with JVM **Compose Preview Screenshot Testing** or **Roborazzi** in CI where configured):
   1. Light + Dark (`UI_MODE_NIGHT_NO` / `UI_MODE_NIGHT_YES`)
   2. Large font (`fontScale = 1.5f`, `widthDp = 360`)
   3. Long EU string stress test (German/Hungarian-length sample text)

@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   release:
-    uses: balazs-volcsei/android-agent-toolkit/.github/workflows/reusable-play-release.yml@v1
+    uses: balazs-volcsei/android-agent-toolkit/.github/workflows/reusable-play-release.yml@v2
     with:
       track: ${{ inputs.track || 'internal' }}
       publish-listing: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_listing || github.event_name != 'workflow_dispatch' }}
