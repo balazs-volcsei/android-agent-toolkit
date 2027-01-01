@@ -8,12 +8,12 @@ Reusable AI agent rules (`AGENTS.md`, `DESIGN.md`), Antigravity skills (`.agents
 
 | Path | Purpose |
 | :--- | :--- |
-| [`AGENTS.md`](./AGENTS.md) | Core engineering rules: Clean Architecture, MVI/MVVM + Side Effects, Kotlin/Compose, Room/DataStore, EU/US localization, testing, and verification. |
-| [`DESIGN.md`](./DESIGN.md) | Pure Material 3 Expressive + Dynamic Color design system and EU/US localization UI resilience rules. |
+| [`AGENTS.md`](./AGENTS.md) | Core engineering rules: Clean Architecture, MVI/MVVM + Side Effects, KDoc, explicit error handling, 400-line modularity, Git/GitHub hygiene, `en-GB` + EU localisation, and testing. |
+| [`DESIGN.md`](./DESIGN.md) | Pure Material 3 Expressive + Dynamic Color design system, app-prefixed reusable components (`<Prefix>*`), 400-line UI modularity, and `en-GB` + EU localisation UI resilience rules. |
 | [`plugin.json`](./plugin.json), [`rules/AGENTS.md`](./rules/AGENTS.md), [`skills/`](./skills/) | Native Antigravity plugin structure mirroring `.agents/skills/` and root rules so you can register this repo once globally across local Android projects. |
-| [`.agents/skills/android-new-feature`](./.agents/skills/android-new-feature/SKILL.md) | Scaffolds a feature (Screen + Content + ViewModel + UiState + Channel SideEffects + `@Preview` matrix + unit tests). |
-| [`.agents/skills/android-play-assets`](./.agents/skills/android-play-assets/SKILL.md) | Runs the local PC emulator screenshot capture → Play Store asset generator → `app/src/main/play/` sync & validation pipeline. |
-| [`.agents/skills/android-release-play`](./.agents/skills/android-release-play/SKILL.md) | Prepares version bumps, localized release notes, pre-flight checks, and automated Play Console Internal releases (AAB + listing/graphics). |
+| [`.agents/skills/android-new-feature`](./.agents/skills/android-new-feature/SKILL.md) | Scaffolds a feature (branch check, reuse-first `<Prefix>*` UI, Screen/Content split ≤ 400 lines, KDoc, explicit error handling, `@Preview` matrix, and unit tests). |
+| [`.agents/skills/android-play-assets`](./.agents/skills/android-play-assets/SKILL.md) | Runs the local PC emulator screenshot capture → Play Store asset generator → `app/src/main/play/` sync & validation pipeline (`en-GB` + EU). |
+| [`.agents/skills/android-release-play`](./.agents/skills/android-release-play/SKILL.md) | Prepares SemVer/versionCode bumps, `en-GB` + EU release notes, pre-flight checks, and automated Play Console Internal releases (AAB + listing/graphics). |
 | [`.agents/skills/android-ci-triage`](./.agents/skills/android-ci-triage/SKILL.md) | Diagnoses and fixes failing GitHub Actions CI or Play release runs using `gh`. |
 | [`.github/workflows/reusable-android-ci.yml`](./.github/workflows/reusable-android-ci.yml) | Push/PR CI: Gradle cache, optional static checks, unit tests, Android Lint, `assembleDebug`, 7-day artifact retention. |
 | [`.github/workflows/reusable-play-release.yml`](./.github/workflows/reusable-play-release.yml) | Tag (`v*.*.*`) / manual Play Console Internal release via Gradle Play Publisher (`publishReleaseBundle` + `publishReleaseListing`) with ephemeral secret handling. |
