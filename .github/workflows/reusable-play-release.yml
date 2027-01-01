@@ -120,9 +120,19 @@ jobs:
       - name: Ensure gradlew is executable
         run: chmod +x ./gradlew
 
-      - name: Run unit tests pre-flight
+      - name: Run unit tests pre-flight across all modules
         if: ${{ inputs.run-unit-tests }}
-        run: ./gradlew :${{ inputs.app-module }}:testDebugUnitTest ${{ inputs.gradle-extra-args }} --stacktrace
+        shell: bash
+        run: |
+          TASKS=$(./gradlew tasks --all --quiet || true)
+          TEST_TASKS="testDebugUnitTest"
+          while IFS= read -r task; do
+            mod="${task%:test}"
+            if ! printf '%s\n' "$TASKS" | grep -qE "^${mod}:testDebugUnitTest($| )"; then
+              TEST_TASKS="${TEST_TASKS} ${task}"
+            fi
+          done < <(printf '%s\n' "$TASKS" | grep -oE '^:[a-zA-Z0-9:_-]+:test($| )' | awk '{print $1}' | sort -u)
+          ./gradlew ${TEST_TASKS} ${{ inputs.gradle-extra-args }} --stacktrace
 
       - name: Publish Release Bundle to Google Play (${{ inputs.track }})
         env:

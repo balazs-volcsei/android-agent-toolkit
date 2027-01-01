@@ -1,8 +1,8 @@
 {
   "name": "android-agent-toolkit",
   "displayName": "Android Agent Toolkit",
-  "version": "1.1.2",
-  "description": "Solo native Android engineering rules, Pure Material 3 Expressive + Dynamic Color design system, and Play Store release/CI skills.",
+  "version": "2.0.0",
+  "description": "Solo native Android engineering rules (v2), Pure Material 3 Expressive + Dynamic Color design system, coarse Gradle modularisation, Navigation 3, Detekt + Compose Rules, JVM screenshot testing, and Play Store CI/CD skills.",
   "author": {
     "name": "Balázs Völcsei",
     "url": "https://balazs-volcsei.github.io/"
@@ -18,8 +18,9 @@
     "kotlin",
     "jetpack-compose",
     "material3-expressive",
+    "navigation3",
     "clean-architecture",
-    "mvi",
+    "detekt",
     "google-play",
     "antigravity"
   ]

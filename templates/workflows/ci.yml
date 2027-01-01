@@ -19,12 +19,15 @@ concurrency:
 
 jobs:
   ci:
-    uses: balazs-volcsei/android-agent-toolkit/.github/workflows/reusable-android-ci.yml@v1
+    uses: balazs-volcsei/android-agent-toolkit/.github/workflows/reusable-android-ci.yml@v2
     with:
       java-version: "21"
+      run-static-checks: true
       run-unit-tests: true
+      run-screenshot-tests: true
       run-lint: true
       build-debug-apk: true
+      verify-release-r8: true
       artifact-retention-days: 7
     # Uncomment only if app/google-services.json is NOT committed to this repo:
     # secrets:
